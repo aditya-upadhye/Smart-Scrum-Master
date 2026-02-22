@@ -1,0 +1,255 @@
+<div class="tickets-container">
+  <!-- Toolbar -->
+  <mat-toolbar class="tickets-toolbar">
+    <div class="toolbar-left">
+      <mat-icon>assignment</mat-icon>
+      <span class="toolbar-title">Tickets</span>
+      <span class="jira-badge" *ngIf="showingJiraTickets" matTooltip="Showing JIRA tickets">
+        <mat-icon>cloud</mat-icon>
+        JIRA
+      </span>
+      <span class="pending-badge" *ngIf="!showingJiraTickets && pendingTicketsCount > 0" [matBadge]="pendingTicketsCount" matBadgeColor="warn">
+        Pending
+      </span>
+      <button mat-button *ngIf="showingJiraTickets" (click)="showLocalTickets()" class="show-local-btn">
+        <mat-icon>storage</mat-icon>
+        Show Local Tickets
+      </button>
+    </div>
+
+    <!-- Search Box in Toolbar -->
+    <div class="toolbar-search">
+      <mat-form-field appearance="outline" class="search-field">
+        <mat-icon matPrefix>search</mat-icon>
+        <input matInput 
+               placeholder="Search tickets..." 
+               [(ngModel)]="searchQuery" 
+               (input)="filterTickets()">
+        <button mat-icon-button matSuffix *ngIf="searchQuery" (click)="searchQuery=''; filterTickets()">
+          <mat-icon>clear</mat-icon>
+        </button>
+      </mat-form-field>
+      <span class="result-count" *ngIf="tickets.length > 0">{{ filteredTickets.length }} / {{ tickets.length }}</span>
+    </div>
+    
+    <div class="toolbar-right">
+      <!-- Connectivity Indicator -->
+      <div class="connectivity-indicator" [matTooltip]="isOnline ? (jiraConnected ? 'Connected to JIRA' : 'Online but JIRA unavailable') : 'Offline'">
+        <mat-icon [color]="jiraConnected ? 'primary' : (isOnline ? 'accent' : 'warn')">
+          {{ jiraConnected ? 'cloud_done' : (isOnline ? 'cloud_queue' : 'cloud_off') }}
+        </mat-icon>
+      </div>
+      
+      <!-- Sync All Button -->
+      <button mat-raised-button 
+              color="primary" 
+              (click)="syncAllPending()"
+              [disabled]="!isOnline || !jiraConnected || pendingTicketsCount === 0 || isSyncing"
+              matTooltip="Sync all pending tickets to JIRA">
+        <mat-icon>sync</mat-icon>
+        Sync All
+      </button>
+      
+      <!-- Fetch from JIRA Button -->
+      <button mat-raised-button 
+              color="primary" 
+              (click)="fetchFromJira()"
+              [disabled]="!isOnline || !jiraConnected || isLoading"
+              matTooltip="Fetch tickets from JIRA with filters">
+        <mat-icon>cloud_download</mat-icon>
+        Fetch from JIRA
+      </button>
+      
+      <!-- Create Ticket Button -->
+      <button mat-raised-button 
+              color="accent" 
+              (click)="toggleCreateForm()"
+              [disabled]="isLoading">
+        <mat-icon>add</mat-icon>
+        New Ticket
+      </button>
+    </div>
+  </mat-toolbar>
+
+  <!-- Sync Progress Bar -->
+  <mat-progress-bar *ngIf="isSyncing" 
+                    mode="determinate" 
+                    [value]="syncProgress"
+                    color="primary">
+  </mat-progress-bar>
+
+  <!-- Create Ticket Form -->
+  <mat-card *ngIf="showCreateForm" class="create-form-card">
+    <mat-card-header>
+      <mat-card-title>Create New Ticket</mat-card-title>
+    </mat-card-header>
+    <mat-card-content>
+      <mat-form-field appearance="outline" class="full-width">
+        <mat-label>Title</mat-label>
+        <input matInput [(ngModel)]="newTicketTitle" placeholder="Enter ticket title" required>
+      </mat-form-field>
+      
+      <mat-form-field appearance="outline" class="full-width">
+        <mat-label>Description</mat-label>
+        <textarea matInput 
+                  [(ngModel)]="newTicketDescription" 
+                  placeholder="Enter ticket description"
+                  rows="4"></textarea>
+      </mat-form-field>
+    </mat-card-content>
+    <mat-card-actions>
+      <button mat-raised-button color="primary" (click)="createTicket()" [disabled]="!newTicketTitle.trim() || isLoading">
+        <mat-icon>save</mat-icon>
+        Create
+      </button>
+      <button mat-button (click)="toggleCreateForm()">
+        Cancel
+      </button>
+    </mat-card-actions>
+  </mat-card>
+
+  <!-- Bulk Actions Bar -->
+  <div *ngIf="selectedTickets.size > 0" class="bulk-actions-bar">
+    <span class="selection-count">{{ selectedTickets.size }} ticket(s) selected</span>
+    <div class="bulk-actions">
+      <button mat-raised-button 
+              color="primary" 
+              (click)="syncSelected()"
+              [disabled]="!isOnline || !jiraConnected || selectedPendingTickets.length === 0 || isSyncing"
+              matTooltip="Sync selected pending tickets">
+        <mat-icon>sync</mat-icon>
+        Sync Selected
+      </button>
+      <button mat-raised-button 
+              color="warn" 
+              (click)="deleteSelected()"
+              [disabled]="isSyncing">
+        <mat-icon>delete</mat-icon>
+        Delete Selected
+      </button>
+      <button mat-button (click)="deselectAll()">
+        Clear Selection
+      </button>
+    </div>
+  </div>
+
+  <!-- Loading Spinner -->
+  <div *ngIf="isLoading" class="loading-container">
+    <mat-spinner diameter="50"></mat-spinner>
+    <p>Loading tickets...</p>
+  </div>
+
+  <!-- Tickets List -->
+  <div *ngIf="!isLoading" class="tickets-list">
+    <div *ngIf="tickets.length === 0" class="empty-state">
+      <mat-icon>assignment</mat-icon>
+      <p>No tickets yet. Create your first ticket!</p>
+    </div>
+
+    <div *ngIf="tickets.length > 0 && filteredTickets.length === 0" class="no-results">
+      <mat-icon>search_off</mat-icon>
+      <p>No tickets match your search</p>
+      <p class="hint">Try different keywords or clear the search</p>
+    </div>
+
+    <mat-card *ngFor="let ticket of filteredTickets" class="ticket-card" [class.selected]="isTicketSelected(ticket.localId)">
+      <mat-card-header>
+        <mat-checkbox 
+          [checked]="isTicketSelected(ticket.localId)"
+          (change)="toggleTicketSelection(ticket.localId)"
+          class="ticket-checkbox">
+        </mat-checkbox>
+        
+        <div class="ticket-header-content">
+          <mat-card-title>
+            <span class="ticket-title">{{ ticket.title }}</span>
+            <app-ticket-status-badge [status]="ticket.status" [ticket]="ticket"></app-ticket-status-badge>
+          </mat-card-title>
+          
+          <mat-card-subtitle>
+            <span class="id-badge jira-id" *ngIf="ticket.jiraId">
+              <mat-icon>tag</mat-icon>
+              <code class="id-text">{{ ticket.jiraId }}</code>
+              <button mat-icon-button 
+                      class="copy-btn"
+                      (click)="copyId(ticket.jiraId, $event)" 
+                      matTooltip="Copy ticket ID">
+                <mat-icon>content_copy</mat-icon>
+              </button>
+            </span>
+            <span class="id-badge local-id" *ngIf="!ticket.jiraId">
+              <mat-icon>fingerprint</mat-icon>
+              <code class="id-text">{{ ticket.localId }}</code>
+              <button mat-icon-button 
+                      class="copy-btn"
+                      (click)="copyId(ticket.localId, $event)" 
+                      matTooltip="Copy ticket ID">
+                <mat-icon>content_copy</mat-icon>
+              </button>
+            </span>
+            <span class="separator">•</span>
+            <span>Created: {{ ticket.createdAt | date:'short' }}</span>
+          </mat-card-subtitle>
+        </div>
+      </mat-card-header>
+
+      <mat-card-content>
+        <p class="ticket-description">{{ ticket.description || 'No description' }}</p>
+        
+        <div *ngIf="ticket.syncError" class="error-section">
+          <mat-icon color="warn">error</mat-icon>
+          <span class="error-text">{{ ticket.syncError }}</span>
+        </div>
+        
+        <!-- Assignment Information -->
+        <div *ngIf="ticket.assignedSprint || ticket.assignedEpic || (ticket.assignedVersions && ticket.assignedVersions.length > 0)" class="assignment-section">
+          <h4>Assignments:</h4>
+          <div class="assignment-chips">
+            <mat-chip *ngIf="ticket.assignedSprint" class="assignment-chip sprint-chip">
+              <mat-icon>sprint</mat-icon>
+              Sprint: {{ ticket.assignedSprint.sprintName }}
+            </mat-chip>
+            <mat-chip *ngIf="ticket.assignedEpic" class="assignment-chip epic-chip">
+              <mat-icon>bookmark</mat-icon>
+              Epic: {{ ticket.assignedEpic }}
+            </mat-chip>
+            <mat-chip *ngFor="let version of ticket.assignedVersions" class="assignment-chip version-chip">
+              <mat-icon>label</mat-icon>
+              Version: {{ version.versionName }}
+            </mat-chip>
+          </div>
+        </div>
+        
+        <div *ngIf="ticket.metadata.topics && ticket.metadata.topics.length > 0" class="topics-section">
+          <mat-chip-set>
+            <mat-chip *ngFor="let topic of ticket.metadata.topics">{{ topic }}</mat-chip>
+          </mat-chip-set>
+        </div>
+      </mat-card-content>
+
+      <mat-card-actions>
+        <button mat-button (click)="editTicket(ticket)" matTooltip="Edit ticket">
+          <mat-icon>edit</mat-icon>
+          Edit
+        </button>
+        <button mat-button *ngIf="ticket.status === TicketStatus.PENDING"
+                (click)="toggleTicketSelection(ticket.localId); syncSelected()"
+                [disabled]="!isOnline || !jiraConnected || isSyncing">
+          <mat-icon>sync</mat-icon>
+          Sync
+        </button>
+        <button mat-button *ngIf="ticket.status === TicketStatus.FAILED"
+                (click)="retryFailedTicket(ticket)"
+                [disabled]="!isOnline || !jiraConnected || isSyncing"
+                color="warn">
+          <mat-icon>refresh</mat-icon>
+          Retry
+        </button>
+        <a mat-button *ngIf="ticket.jiraId" [href]="getJiraUrl(ticket.jiraId)" target="_blank" rel="noopener noreferrer">
+          <mat-icon>open_in_new</mat-icon>
+          View in JIRA
+        </a>
+      </mat-card-actions>
+    </mat-card>
+  </div>
+</div>

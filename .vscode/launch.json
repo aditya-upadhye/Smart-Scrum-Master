@@ -1,0 +1,21 @@
+{
+    "version": "0.2.0",
+    "configurations": [
+        {
+            "name": "SmartScrum Debugger",
+            "type": "debugpy",
+            "request": "launch",
+            "pythonPath": "${workspaceFolder}/.venv/bin/python",
+            "module": "uvicorn",
+            "cwd": "${workspaceFolder}",
+            "console": "integratedTerminal",
+            "justMyCode": false,
+            "args": [
+                "src.smart_scrum_master.main:app",
+                "--reload",
+                "--port",
+                "8000"
+            ]
+        }
+    ]
+}

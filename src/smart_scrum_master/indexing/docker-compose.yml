@@ -1,0 +1,9 @@
+version: '1.0'
+
+services:
+  smart-scrum-master:
+    image: smart-scrum-master:1.0.4
+    ports:
+      - "8000:8000"
+    environment:
+      - LOG_LEVEL=INFO

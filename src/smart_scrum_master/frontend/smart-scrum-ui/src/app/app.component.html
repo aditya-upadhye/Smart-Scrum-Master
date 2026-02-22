@@ -1,0 +1,326 @@
+<!-- Top Toolbar -->
+<mat-toolbar class="app-toolbar">
+  <div class="toolbar-left">
+    <button mat-icon-button class="menu-toggle white-icon" (click)="toggleSidenav()" title="Toggle Menu">
+      <mat-icon>menu</mat-icon>
+    </button>
+    <span class="toolbar-title">Smart SCRUM Master</span>
+  </div>
+  
+  <div class="toolbar-center">
+  </div>
+  
+  <div class="toolbar-actions">
+    <app-connectivity-indicator></app-connectivity-indicator>
+    <button mat-icon-button class="white-icon" title="Account">
+      <mat-icon>account_circle</mat-icon>
+    </button>
+    <button mat-icon-button color="warn" class="white-icon" (click)="logout()" title="Logout">
+      <mat-icon>logout</mat-icon>
+    </button>
+  </div>
+</mat-toolbar>
+
+<!-- Loading Spinner -->
+<div *ngIf="isLoading" class="spinner-overlay">
+  <mat-spinner diameter="60"></mat-spinner>
+</div>
+
+<!-- Main Layout with Sidebar -->
+<div class="app-container">
+  <!-- Side Navigation -->
+  <nav class="side-nav" [class.collapsed]="!sidenavOpen">
+    <!-- Actions Section -->
+    <div class="nav-section">
+      <div class="nav-heading">Actions</div>
+      <ul class="nav-list">
+        <li>
+          <button mat-button class="nav-item" [routerLink]="['/chat']" routerLinkActive="active" title="Chat with AI assistant">
+            <mat-icon>chat</mat-icon>
+            <span class="nav-label">Chat Assistant</span>
+          </button>
+        </li>
+
+      </ul>
+    </div>
+
+    <!-- Navigation Section -->
+    <div class="nav-section">
+      <div class="nav-heading">Navigation</div>
+      <ul class="nav-list">
+        <li>
+          <button mat-button class="nav-item" [routerLink]="['/']" [routerLinkActiveOptions]="{exact: true}" routerLinkActive="active" title="Home">
+            <mat-icon>home</mat-icon>
+            <span class="nav-label">Home</span>
+          </button>
+        </li>
+
+        <li>
+          <button mat-button class="nav-item" [routerLink]="['/meetings']" routerLinkActive="active" title="View recent meetings">
+            <mat-icon>event_note</mat-icon>
+            <span class="nav-label">Meetings</span>
+          </button>
+        </li>
+        <li>
+          <button mat-button class="nav-item" [routerLink]="['/search']" routerLinkActive="active" title="Search transcripts">
+            <mat-icon>search</mat-icon>
+            <span class="nav-label">Search</span>
+          </button>
+        </li>
+        <li>
+          <button mat-button class="nav-item" [routerLink]="['/settings']" routerLinkActive="active" title="Application settings">
+            <mat-icon>settings</mat-icon>
+            <span class="nav-label">Settings</span>
+          </button>
+        </li>
+      </ul>
+    </div>
+  </nav>
+
+  <!-- Main Content Area -->
+  <div class="content-area">
+    <!-- Show router outlet for all routes -->
+    <div *ngIf="isRouteActive" class="route-content">
+      <router-outlet></router-outlet>
+    </div>
+
+    <!-- Show main content for home/default view -->
+    <div *ngIf="!isRouteActive" class="main-layout">
+  <!-- Sidebar -->
+  <div class="sidebar">
+    <div class="sidebar-header">
+      <h2>Meeting Transcripts</h2>
+      <p class="subtitle">Select transcripts to analyze</p>
+      
+      <!-- Upload Transcript Button -->
+      <button mat-flat-button color="primary" class="upload-transcript-btn" (click)="triggerFileInput()" title="Upload meeting transcripts">
+        <mat-icon>upload_file</mat-icon>
+        Upload Transcript
+      </button>
+      <input type="file" id="fileInput" (change)="onFileSelected($event)" multiple hidden>
+    </div>
+    
+    <!-- Search Box for Transcripts -->
+    <mat-form-field *ngIf="fetchedSummaries.length > 0" appearance="outline" class="transcript-search">
+      <mat-label>Search transcripts</mat-label>
+      <input matInput [(ngModel)]="transcriptSearchQuery" (input)="filterTranscripts()" placeholder="Search by ID or summary...">
+      <mat-icon matPrefix>search</mat-icon>
+      <button mat-icon-button matSuffix *ngIf="transcriptSearchQuery" (click)="transcriptSearchQuery=''; filterTranscripts()">
+        <mat-icon>clear</mat-icon>
+      </button>
+    </mat-form-field>
+    
+    <div *ngIf="fetchedSummaries.length === 0" class="empty-state">
+      <mat-icon class="empty-icon">description</mat-icon>
+      <p>No transcripts uploaded yet</p>
+      <p class="hint">Use the sidebar to upload meeting transcripts</p>
+    </div>
+
+    <div *ngIf="fetchedSummaries.length > 0 && filteredTranscripts.length === 0" class="no-results">
+      <mat-icon>search_off</mat-icon>
+      <p>No transcripts match your search</p>
+    </div>
+
+    <div class="transcripts-list" *ngIf="filteredTranscripts.length > 0">
+      <mat-card *ngFor="let summary of filteredTranscripts" class="transcript-card" [class.selected]="summary.selected">
+        <mat-card-header>
+          <mat-checkbox [(ngModel)]="summary.selected" (change)="onTranscriptionSelectionChange()" class="transcript-checkbox">
+          </mat-checkbox>
+          <mat-card-title class="transcript-title">{{ summary.transId }}</mat-card-title>
+        </mat-card-header>
+        <mat-card-content>
+          <p class="transcript-summary">{{ summary.summary }}</p>
+        </mat-card-content>
+      </mat-card>
+    </div>
+  </div>
+
+  <!-- Main Content with Tabs -->
+  <div class="main-content">
+    <mat-tab-group class="modern-tabs" animationDuration="300ms">
+      <mat-tab>
+        <ng-template mat-tab-label>
+          <mat-icon class="tab-icon">update</mat-icon>
+          Update Tickets
+        </ng-template>
+        <div class="tab-content">
+          <mat-card class="filter-card">
+            <mat-card-header>
+              <mat-card-title>Select Tickets to Update</mat-card-title>
+              <mat-card-subtitle>Choose how to filter tickets</mat-card-subtitle>
+            </mat-card-header>
+            <mat-card-content>
+              <div class="filter-options">
+                <div class="filter-option">
+                  <mat-checkbox [(ngModel)]="ticketsSprint" (change)="onSprintCheckboxChange()">
+                    Tickets from Sprints
+                  </mat-checkbox>
+                  <mat-form-field *ngIf="ticketsSprint" appearance="outline" class="filter-field">
+                    <mat-label>Select Sprint(s)</mat-label>
+                    <mat-select [(value)]="selectedSprints" multiple>
+                      <mat-option *ngFor="let sprint of sprintList" [value]="sprint.sprintId">
+                        {{ sprint.sprintName }}
+                      </mat-option>
+                    </mat-select>
+                  </mat-form-field>
+                </div>
+
+                <div class="filter-option">
+                  <mat-checkbox [(ngModel)]="ticketsIds">Tickets by IDs</mat-checkbox>
+                  <mat-form-field *ngIf="ticketsIds" appearance="outline" class="filter-field">
+                    <mat-label>Enter Ticket IDs</mat-label>
+                    <input matInput [(ngModel)]="ticketsString" placeholder="e.g., PROJ-123, PROJ-456">
+                    <mat-hint>Comma-separated ticket IDs</mat-hint>
+                  </mat-form-field>
+                </div>
+
+                <div class="filter-option">
+                  <mat-checkbox [(ngModel)]="ticketsMeeting">Tickets from Selected Transcripts</mat-checkbox>
+                </div>
+
+                <div class="filter-option">
+                  <mat-checkbox [(ngModel)]="ticketsBacklog">Tickets from Backlog</mat-checkbox>
+                </div>
+              </div>
+
+              <div class="action-buttons">
+                <button mat-flat-button color="primary" (click)="fetchTickets()" [disabled]="isGetButtonDisabled()">
+                  <mat-icon>search</mat-icon>
+                  Fetch Tickets
+                </button>
+              </div>
+            </mat-card-content>
+          </mat-card>
+
+          <div *ngIf="fetchedTickets.length > 0" class="tickets-section">
+            <div class="section-header">
+              <h3 class="section-title">
+                <mat-icon>assignment</mat-icon>
+                Found Tickets ({{ filteredTickets.length }} of {{ fetchedTickets.length }})
+              </h3>
+              <mat-form-field appearance="outline" class="ticket-search">
+                <mat-label>Search tickets</mat-label>
+                <input matInput [(ngModel)]="ticketSearchQuery" (input)="filterTickets()" placeholder="Search by ID, title, or description...">
+                <mat-icon matPrefix>search</mat-icon>
+                <button mat-icon-button matSuffix *ngIf="ticketSearchQuery" (click)="ticketSearchQuery=''; filterTickets()">
+                  <mat-icon>clear</mat-icon>
+                </button>
+              </mat-form-field>
+            </div>
+
+            <div *ngIf="filteredTickets.length === 0" class="no-results">
+              <mat-icon>search_off</mat-icon>
+              <p>No tickets match your search</p>
+            </div>
+
+            <!-- Scrollable Tickets Container with Sticky Action Bar -->
+            <div class="tickets-container" *ngIf="filteredTickets.length > 0">
+              <div class="tickets-scroll-area">
+                <div class="tickets-grid">
+                  <mat-card *ngFor="let ticket of filteredTickets" class="ticket-card" [class.selected]="ticket.selected">
+                    <mat-card-header>
+                      <mat-checkbox [(ngModel)]="ticket.selected" class="ticket-checkbox"></mat-checkbox>
+                      <div class="ticket-header-content">
+                        <mat-card-title class="ticket-id">
+                          <a *ngIf="ticket.jiraUrl" 
+                             [href]="ticket.jiraUrl" 
+                             target="_blank" 
+                             class="jira-ticket-link"
+                             (click)="$event.stopPropagation()">
+                            {{ ticket.ticketId }}
+                            <mat-icon class="external-icon">open_in_new</mat-icon>
+                          </a>
+                          <span *ngIf="!ticket.jiraUrl">{{ ticket.ticketId }}</span>
+                        </mat-card-title>
+                        <mat-card-subtitle class="ticket-title">{{ ticket.title }}</mat-card-subtitle>
+                      </div>
+                    </mat-card-header>
+                    <mat-card-content>
+                      <p class="ticket-description">{{ ticket.description }}</p>
+                    </mat-card-content>
+                  </mat-card>
+                </div>
+              </div>
+
+              <!-- Sticky Action Bar at Bottom -->
+              <div class="sticky-action-bar">
+                <div class="action-bar-content">
+                  <div class="selection-info">
+                    <mat-icon>info</mat-icon>
+                    <span>{{ getSelectedTicketsCount() }} of {{ filteredTickets.length }} tickets selected</span>
+                  </div>
+                  <div class="action-buttons-inline">
+                    <button mat-stroked-button color="accent" (click)="previewUpdateTickets()" [disabled]="getSelectedTicketsCount() === 0">
+                      <mat-icon>preview</mat-icon>
+                      Preview Changes
+                    </button>
+                    <button mat-flat-button color="primary" (click)="updateTickets()" [disabled]="getSelectedTicketsCount() === 0">
+                      <mat-icon>update</mat-icon>
+                      Update Tickets
+                    </button>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </mat-tab>
+
+      <mat-tab>
+        <ng-template mat-tab-label>
+          <mat-icon class="tab-icon">add_circle</mat-icon>
+          Create Tickets
+        </ng-template>
+        <div class="tab-content">
+          <mat-card class="topics-card">
+            <mat-card-header>
+              <mat-card-title>Topics Discussed</mat-card-title>
+              <mat-card-subtitle>Add topics to create tickets from</mat-card-subtitle>
+            </mat-card-header>
+            <mat-card-content>
+              <mat-form-field appearance="outline" class="topic-input">
+                <mat-label>Add New Topic</mat-label>
+                <input matInput [(ngModel)]="newPoint" placeholder="Enter topic and press Enter" (keydown.enter)="addPoint()">
+                <button mat-icon-button matSuffix (click)="addPoint()" [disabled]="!newPoint">
+                  <mat-icon>add</mat-icon>
+                </button>
+                <mat-hint>Press Enter or click + to add</mat-hint>
+              </mat-form-field>
+
+              <div *ngIf="topicsList.length > 0" class="topics-list">
+                <h4 class="list-title">Selected Topics ({{ getSelectedTopicsCount() }}/{{ topicsList.length }})</h4>
+                <div class="topics-chips">
+                  <mat-chip *ngFor="let topic of topicsList" 
+                            [class.selected-chip]="topic.selected"
+                            (click)="topic.selected = !topic.selected"
+                            class="topic-chip">
+                    <mat-icon *ngIf="topic.selected" class="check-icon">check_circle</mat-icon>
+                    {{ topic.text }}
+                  </mat-chip>
+                </div>
+              </div>
+
+              <div *ngIf="topicsList.length === 0" class="empty-topics">
+                <mat-icon>lightbulb_outline</mat-icon>
+                <p>No topics added yet. Add topics from your meeting discussions.</p>
+              </div>
+
+              <div class="action-buttons" *ngIf="topicsList.length > 0">
+                <button mat-stroked-button color="accent" (click)="previewCreateTickets()">
+                  <mat-icon>preview</mat-icon>
+                  Preview Tickets
+                </button>
+                <button mat-flat-button color="primary" (click)="createTickets()">
+                  <mat-icon>add_circle</mat-icon>
+                  Create Tickets
+                </button>
+              </div>
+            </mat-card-content>
+          </mat-card>
+        </div>
+      </mat-tab>
+    </mat-tab-group>
+    </div>
+  </div>
+</div>
+</div>

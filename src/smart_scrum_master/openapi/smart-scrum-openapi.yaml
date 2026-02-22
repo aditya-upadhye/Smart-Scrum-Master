@@ -1,0 +1,1307 @@
+openapi: 3.0.0
+info:
+  title: Smart SCRUM Master API
+  version: 2.0.0
+  description: |
+    API for automating JIRA ticket creation and updates from Agile session transcripts.
+
+    New in v2.0:
+    - Credential management via UI
+    - Offline ticket storage and synchronization
+    - Meeting history and search
+    - Bulk ticket operations
+    - Session management
+    - MCP Atlassian integration
+
+paths:
+  /credentials:
+    post:
+      summary: Save and validate JIRA credentials
+      description: |
+        Save JIRA credentials securely with encryption. Credentials are validated
+        by making a test API call to JIRA before saving.
+      tags:
+        - credentials
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/JiraCredentialsRequest"
+      responses:
+        "200":
+          description: Credentials validated and saved successfully
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CredentialValidationResult"
+              example:
+                isValid: true
+                jiraUser: "user@example.com"
+                availableProjects: ["AUTO", "SCRUM"]
+                message: "Credentials validated successfully"
+        "401":
+          description: Invalid credentials
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CredentialValidationResult"
+              example:
+                isValid: false
+                errorMessage: "Authentication failed. Please check your API token."
+        "400":
+          description: Invalid request format
+        "503":
+          description: JIRA service unavailable
+
+    delete:
+      summary: Clear stored credentials
+      description: Remove stored JIRA credentials. Application will fall back to environment variables.
+      tags:
+        - credentials
+      responses:
+        "200":
+          description: Credentials cleared successfully
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  message:
+                    type: string
+                    example: "Credentials cleared successfully"
+
+  /credentials/status:
+    get:
+      summary: Check credential configuration status
+      description: |
+        Check if credentials are configured and return non-sensitive information
+        about the current credential source (stored vs environment variables).
+      tags:
+        - credentials
+      responses:
+        "200":
+          description: Credential status retrieved
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CredentialStatusResponse"
+              example:
+                isConfigured: true
+                source: "stored"
+                baseUrl: "https://your-domain.atlassian.net"
+                email: "user@example.com"
+
+  /credentials/test:
+    post:
+      summary: Test JIRA connection
+      description: Test connectivity to JIRA using current credentials
+      tags:
+        - credentials
+      responses:
+        "200":
+          description: Connection test result
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  isConnected:
+                    type: boolean
+                  message:
+                    type: string
+              example:
+                isConnected: true
+                message: "Successfully connected to JIRA"
+        "401":
+          description: Authentication failed
+        "503":
+          description: JIRA service unavailable
+
+  /tickets/bulk:
+    post:
+      summary: Create multiple tickets in JIRA
+      description: |
+        Create multiple tickets in JIRA in a single request. Each ticket is created
+        independently, and the response includes individual results for each ticket.
+        Processing continues even if individual tickets fail.
+      tags:
+        - tickets
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/BulkTicketCreateRequest"
+      responses:
+        "200":
+          description: Bulk creation completed (may include failures)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BulkSyncResult"
+              example:
+                total: 3
+                successful: 2
+                failed: 1
+                results:
+                  - localId: "uuid-1"
+                    jiraId: "AUTO-123"
+                    status: "success"
+                    error: null
+                  - localId: "uuid-2"
+                    jiraId: "AUTO-124"
+                    status: "success"
+                    error: null
+                  - localId: "uuid-3"
+                    jiraId: null
+                    status: "failed"
+                    error: "Invalid project key"
+        "400":
+          description: Invalid request format
+        "401":
+          description: Authentication failed
+        "503":
+          description: JIRA service unavailable
+
+    put:
+      summary: Update multiple tickets in JIRA
+      description: |
+        Update multiple tickets in JIRA in a single request. Each ticket is updated
+        independently, and the response includes individual results for each ticket.
+      tags:
+        - tickets
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/BulkTicketUpdateRequest"
+      responses:
+        "200":
+          description: Bulk update completed (may include failures)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BulkSyncResult"
+        "400":
+          description: Invalid request format
+        "401":
+          description: Authentication failed
+        "503":
+          description: JIRA service unavailable
+
+  /meetings/recent:
+    get:
+      summary: List recent meetings
+      description: |
+        Retrieve a list of recent meetings with summaries, sorted by date (newest first).
+        Each meeting includes AI-generated summary, topics, and ticket information.
+      tags:
+        - meetings
+      parameters:
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            default: 10
+            minimum: 1
+            maximum: 100
+          description: Maximum number of meetings to return
+      responses:
+        "200":
+          description: Recent meetings retrieved
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RecentMeetingsResponse"
+              example:
+                meetings:
+                  - id: "meeting_20250115_143000"
+                    date: "2025-01-15T14:30:00Z"
+                    filename: "standup_jan15.docx"
+                    summary: "Daily standup - discussed sprint progress..."
+                    participants: ["Alice", "Bob", "Charlie"]
+                    topics: ["sprint progress", "blockers", "deployment"]
+                    ticketCount: 3
+                    pendingTicketCount: 1
+        "503":
+          description: OpenSearch service unavailable
+
+  /meetings/{meeting_id}:
+    get:
+      summary: Get meeting details
+      description: |
+        Retrieve detailed information about a specific meeting including full transcript,
+        summary, topics, participants, and associated tickets.
+      tags:
+        - meetings
+      parameters:
+        - name: meeting_id
+          in: path
+          required: true
+          schema:
+            type: string
+          description: Meeting ID
+      responses:
+        "200":
+          description: Meeting details retrieved
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MeetingDetail"
+              example:
+                id: "meeting_20250115_143000"
+                date: "2025-01-15T14:30:00Z"
+                filename: "standup_jan15.docx"
+                summary: "Daily standup - discussed sprint progress..."
+                participants: ["Alice", "Bob", "Charlie"]
+                topics: ["sprint progress", "blockers", "deployment"]
+                full_text: "Full transcript text..."
+                tickets:
+                  - localId: "uuid-1"
+                    jiraId: "AUTO-123"
+                    title: "Fix deployment issue"
+        "404":
+          description: Meeting not found
+        "503":
+          description: OpenSearch service unavailable
+
+    delete:
+      summary: Delete a meeting
+      description: |
+        Delete a meeting from the index. Optionally delete associated tickets
+        from local storage and JIRA.
+      tags:
+        - meetings
+      parameters:
+        - name: meeting_id
+          in: path
+          required: true
+          schema:
+            type: string
+          description: Meeting ID
+        - name: delete_tickets
+          in: query
+          schema:
+            type: boolean
+            default: false
+          description: Whether to delete associated tickets
+      responses:
+        "200":
+          description: Meeting deleted successfully
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  message:
+                    type: string
+                  ticketsDeleted:
+                    type: integer
+              example:
+                message: "Meeting deleted successfully"
+                ticketsDeleted: 2
+        "404":
+          description: Meeting not found
+        "503":
+          description: Service unavailable
+
+  /meetings/index:
+    post:
+      summary: Index a new meeting transcript
+      description: |
+        Index a meeting transcript into OpenSearch with AI-generated summary,
+        extracted topics, and metadata.
+      tags:
+        - meetings
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/MeetingIndexRequest"
+      responses:
+        "200":
+          description: Meeting indexed successfully
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  meetingId:
+                    type: string
+                  summary:
+                    type: string
+                  topics:
+                    type: array
+                    items:
+                      type: string
+              example:
+                meetingId: "meeting_20250115_143000"
+                summary: "Generated summary..."
+                topics: ["topic1", "topic2"]
+        "400":
+          description: Invalid request format
+        "503":
+          description: Service unavailable
+
+  /meetings/bulk/delete:
+    post:
+      summary: Delete multiple meetings
+      description: |
+        Delete multiple meetings in a single request. Optionally delete
+        associated tickets. Returns summary of deletion results.
+        Note: Uses POST instead of DELETE to allow request body.
+      tags:
+        - meetings
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/BulkMeetingDeleteRequest"
+      responses:
+        "200":
+          description: Bulk deletion completed
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BulkDeleteResult"
+              example:
+                total: 2
+                deleted: 2
+                failed: 0
+                ticketsDeleted: 5
+        "400":
+          description: Invalid request format
+        "503":
+          description: Service unavailable
+
+  /meetings/{meeting_id}/tickets/{ticket_id}:
+    delete:
+      summary: Delete a ticket from a meeting
+      description: |
+        Remove a specific ticket reference from a meeting. The ticket is unlinked
+        from the meeting but may remain in local storage or JIRA.
+      tags:
+        - meetings
+      parameters:
+        - name: meeting_id
+          in: path
+          required: true
+          schema:
+            type: string
+          description: Meeting ID
+        - name: ticket_id
+          in: path
+          required: true
+          schema:
+            type: string
+          description: Ticket ID (local ID or JIRA ID)
+      responses:
+        "200":
+          description: Ticket removed from meeting
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  message:
+                    type: string
+              example:
+                message: "Ticket removed from meeting"
+        "404":
+          description: Meeting or ticket not found
+        "503":
+          description: Service unavailable
+
+  /transcripts:
+    post:
+      summary: Index transcripts into OpenSearch
+      description: Takes meeting transcripts, vectorizes, and indexes them into OpenSearch.
+      tags:
+        - transcripts
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              properties:
+                files:
+                  type: array
+                  items:
+                    type: string
+                    format: binary
+                  description: One or more transcript files (.docx or .vtt)
+              required:
+                - files
+      responses:
+        "200":
+          description: Successfully indexed transcripts
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TranscriptResponse"
+
+  /tickets/search:
+    post:
+      summary: Search JIRA tickets
+      description: Fetch tickets using sprintIds, ticketIds, or transIds.
+      tags:
+        - tickets
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/TicketsSearchRequest"
+      responses:
+        "200":
+          description: Retrieved JIRA tickets
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TicketsResponse"
+
+  /tickets/preview:
+    post:
+      summary: Preview ticket creation
+      description: Generate AI ticket descriptions without creating JIRA tickets
+      tags:
+        - tickets
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/TicketPreviewRequest"
+      responses:
+        "200":
+          description: Preview generated successfully
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TicketsResponse"
+        "400":
+          description: Invalid request parameters
+        "503":
+          description: Service unavailable
+        "504":
+          description: Request timeout
+
+    put:
+      summary: Preview ticket update
+      description: Generate AI updated descriptions without modifying JIRA tickets
+      tags:
+        - tickets
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/TicketUpdatePreviewRequest"
+      responses:
+        "200":
+          description: Preview generated successfully
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TicketsResponse"
+        "400":
+          description: Invalid request parameters
+        "404":
+          description: Ticket not found
+        "503":
+          description: Service unavailable
+        "504":
+          description: Request timeout
+
+  /transcripts/search:
+    post:
+      summary: Search indexed transcripts
+      description: Search transcripts using semantic search and filters
+      tags:
+        - transcripts
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/TranscriptSearchRequest"
+      responses:
+        "200":
+          description: Search results returned
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TranscriptSearchResponse"
+        "400":
+          description: Invalid search parameters
+        "404":
+          description: Index not found
+        "503":
+          description: Service unavailable
+
+  /chat:
+    post:
+      summary: Send chat message
+      description: Send message to chat agent and receive response
+      tags:
+        - chat
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ChatRequest"
+      responses:
+        "200":
+          description: Chat response
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ChatResponse"
+        "400":
+          description: Invalid request
+        "503":
+          description: Service unavailable
+
+  /chat/history:
+    post:
+      summary: Get chat history
+      description: Retrieve conversation history for a session
+      tags:
+        - chat
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ChatHistoryRequest"
+      responses:
+        "200":
+          description: Chat history retrieved
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ChatHistoryResponse"
+
+  /tickets:
+    post:
+      summary: Create JIRA tickets from topics
+      description: Creates JIRA tickets based on topics and transcript IDs, retrieving descriptions from OpenSearch.
+      tags:
+        - tickets
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/TicketsCreateRequest"
+      responses:
+        "200":
+          description: Successfully created JIRA tickets
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TicketsResponse"
+
+    put:
+      summary: Update JIRA ticket descriptions
+      description: Updates ticket descriptions based on indexed context.
+      tags:
+        - tickets
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/TicketsUpdateRequest"
+      responses:
+        "200":
+          description: Successfully updated JIRA tickets
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TicketsResponse"
+
+  /topics:
+    get:
+      summary: Fetch topics for given transcript IDs
+      description: Returns topics discussed in the provided transcript IDs.
+      tags:
+        - topics
+      parameters:
+        - name: transIds
+          in: query
+          required: true
+          schema:
+            type: array
+            items:
+              type: string
+          description: Array of transcript IDs
+      responses:
+        "200":
+          description: Topics retrieved successfully
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TopicsResponse"
+
+  /sprints:
+    get:
+      summary: Retrieve available sprints
+      description: Returns a list of available sprints, optionally filtered by project.
+      tags:
+        - sprints
+      parameters:
+        - name: project
+          in: query
+          schema:
+            type: string
+          description: Optional project identifier
+      responses:
+        "200":
+          description: Sprints retrieved successfully
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SprintsResponse"
+
+components:
+  schemas:
+    # Credential Management Schemas
+    JiraCredentialsRequest:
+      type: object
+      properties:
+        baseUrl:
+          type: string
+          format: uri
+          description: JIRA base URL (e.g., https://your-domain.atlassian.net)
+          example: "https://your-domain.atlassian.net"
+        email:
+          type: string
+          format: email
+          description: JIRA account email
+          example: "user@example.com"
+        apiToken:
+          type: string
+          description: JIRA API token
+          example: "your_api_token_here"
+        projectKey:
+          type: string
+          description: JIRA project key
+          example: "AUTO"
+      required:
+        - baseUrl
+        - email
+        - apiToken
+        - projectKey
+
+    CredentialValidationResult:
+      type: object
+      properties:
+        isValid:
+          type: boolean
+          description: Whether credentials are valid
+        errorMessage:
+          type: string
+          description: Error message if validation failed
+        jiraUser:
+          type: string
+          description: JIRA user email if validation succeeded
+        availableProjects:
+          type: array
+          items:
+            type: string
+          description: List of available project keys
+        message:
+          type: string
+          description: Success or error message
+
+    CredentialStatusResponse:
+      type: object
+      properties:
+        isConfigured:
+          type: boolean
+          description: Whether credentials are configured
+        source:
+          type: string
+          enum: [stored, environment, none]
+          description: Source of credentials
+        baseUrl:
+          type: string
+          description: JIRA base URL (non-sensitive)
+        email:
+          type: string
+          description: JIRA email (non-sensitive)
+
+    # Bulk Operations Schemas
+    TicketCreateData:
+      type: object
+      properties:
+        localId:
+          type: string
+          format: uuid
+          description: Local UUID for tracking
+          example: "550e8400-e29b-41d4-a716-446655440000"
+        title:
+          type: string
+          description: Ticket title
+          example: "Implement user authentication"
+        description:
+          type: string
+          description: Ticket description
+          example: "Based on meeting discussion, implement OAuth 2.0..."
+        metadata:
+          type: object
+          properties:
+            transIds:
+              type: array
+              items:
+                type: string
+              description: Associated transcript IDs
+            topics:
+              type: array
+              items:
+                type: string
+              description: Related topics
+          description: Additional metadata
+      required:
+        - localId
+        - title
+        - description
+
+    BulkTicketCreateRequest:
+      type: object
+      properties:
+        tickets:
+          type: array
+          items:
+            $ref: "#/components/schemas/TicketCreateData"
+          description: List of tickets to create
+      required:
+        - tickets
+
+    TicketUpdateData:
+      type: object
+      properties:
+        localId:
+          type: string
+          format: uuid
+          description: Local UUID for tracking
+        jiraId:
+          type: string
+          description: JIRA ticket ID
+          example: "AUTO-123"
+        title:
+          type: string
+          description: Updated ticket title
+        description:
+          type: string
+          description: Updated ticket description
+      required:
+        - localId
+        - jiraId
+
+    BulkTicketUpdateRequest:
+      type: object
+      properties:
+        updates:
+          type: array
+          items:
+            $ref: "#/components/schemas/TicketUpdateData"
+          description: List of ticket updates
+      required:
+        - updates
+
+    SyncResult:
+      type: object
+      properties:
+        localId:
+          type: string
+          format: uuid
+          description: Local UUID
+        jiraId:
+          type: string
+          description: JIRA ticket ID (null if failed)
+        status:
+          type: string
+          enum: [success, failed]
+          description: Sync status
+        error:
+          type: string
+          description: Error message if failed
+
+    BulkSyncResult:
+      type: object
+      properties:
+        total:
+          type: integer
+          description: Total number of tickets processed
+        successful:
+          type: integer
+          description: Number of successful syncs
+        failed:
+          type: integer
+          description: Number of failed syncs
+        results:
+          type: array
+          items:
+            $ref: "#/components/schemas/SyncResult"
+          description: Individual results for each ticket
+
+    # Meeting Management Schemas
+    MeetingSummary:
+      type: object
+      properties:
+        id:
+          type: string
+          description: Meeting ID
+          example: "meeting_20250115_143000"
+        date:
+          type: string
+          format: date-time
+          description: Meeting date and time
+        filename:
+          type: string
+          description: Original transcript filename
+          example: "standup_jan15.docx"
+        summary:
+          type: string
+          description: AI-generated summary
+        participants:
+          type: array
+          items:
+            type: string
+          description: Meeting participants
+        topics:
+          type: array
+          items:
+            type: string
+          description: Extracted topics
+        ticketCount:
+          type: integer
+          description: Total number of associated tickets
+        pendingTicketCount:
+          type: integer
+          description: Number of pending (unsynced) tickets
+
+    RecentMeetingsResponse:
+      type: object
+      properties:
+        meetings:
+          type: array
+          items:
+            $ref: "#/components/schemas/MeetingSummary"
+          description: List of recent meetings
+
+    TicketReference:
+      type: object
+      properties:
+        localId:
+          type: string
+          format: uuid
+          description: Local ticket ID
+        jiraId:
+          type: string
+          description: JIRA ticket ID (null if not synced)
+        title:
+          type: string
+          description: Ticket title
+
+    MeetingDetail:
+      type: object
+      properties:
+        id:
+          type: string
+          description: Meeting ID
+        date:
+          type: string
+          format: date-time
+          description: Meeting date and time
+        filename:
+          type: string
+          description: Original transcript filename
+        summary:
+          type: string
+          description: AI-generated summary
+        participants:
+          type: array
+          items:
+            type: string
+          description: Meeting participants
+        topics:
+          type: array
+          items:
+            type: string
+          description: Extracted topics
+        full_text:
+          type: string
+          description: Full meeting transcript
+        tickets:
+          type: array
+          items:
+            $ref: "#/components/schemas/TicketReference"
+          description: Associated tickets
+
+    MeetingIndexRequest:
+      type: object
+      properties:
+        file:
+          type: string
+          description: Transcript filename
+        content:
+          type: string
+          description: Full transcript text
+      required:
+        - file
+        - content
+
+    BulkMeetingDeleteRequest:
+      type: object
+      properties:
+        meetingIds:
+          type: array
+          items:
+            type: string
+          description: List of meeting IDs to delete
+        deleteTickets:
+          type: boolean
+          default: false
+          description: Whether to delete associated tickets
+      required:
+        - meetingIds
+
+    BulkDeleteResult:
+      type: object
+      properties:
+        total:
+          type: integer
+          description: Total number of meetings processed
+        deleted:
+          type: integer
+          description: Number of successfully deleted meetings
+        failed:
+          type: integer
+          description: Number of failed deletions
+        ticketsDeleted:
+          type: integer
+          description: Number of tickets deleted (if deleteTickets=true)
+
+    # Existing Schemas
+    TicketsSearchRequest:
+      type: object
+      properties:
+        sprintIds:
+          type: array
+          items:
+            type: string
+        ticketIds:
+          type: array
+          items:
+            type: string
+        transIds:
+          type: array
+          items:
+            type: string
+        backlog:
+          type: boolean
+          description: Flag indicating whether to include backlog tickets
+
+    TranscriptResponseStatus:
+      type: object
+      properties:
+        transId:
+          type: string
+        status:
+          type: string
+
+    TranscriptResponseSummary:
+      type: object
+      properties:
+        transId:
+          type: string
+        summary:
+          type: string
+
+    TranscriptResponse:
+      type: object
+      properties:
+        statuses:
+          type: array
+          items:
+            $ref: "#/components/schemas/TranscriptResponseStatus"
+        summaries:
+          type: array
+          items:
+            $ref: "#/components/schemas/TranscriptResponseSummary"
+
+    TicketsCreateRequest:
+      type: object
+      properties:
+        topics:
+          type: array
+          items:
+            type: string
+          description: Topics for new JIRA tickets
+        transIds:
+          type: array
+          items:
+            type: string
+          description: Transcript IDs to associate
+      required:
+        - topics
+        - transIds
+
+    TicketsUpdateRequest:
+      type: object
+      properties:
+        ticketIds:
+          type: array
+          items:
+            type: string
+          description: JIRA ticket IDs to update
+        transIds:
+          type: array
+          items:
+            type: string
+          description: Transcript IDs to associate
+      required:
+        - ticketIds
+        - transIds
+
+    TicketDetail:
+      type: object
+      properties:
+        ticketId:
+          type: string
+        title:
+          type: string
+        description:
+          type: string
+
+    TicketsResponse:
+      type: object
+      properties:
+        tickets:
+          type: array
+          items:
+            $ref: "#/components/schemas/TicketDetail"
+
+    TopicsResponse:
+      type: object
+      properties:
+        topics:
+          type: array
+          items:
+            type: string
+
+    SprintsResponseItem:
+      type: object
+      properties:
+        sprintId:
+          type: string
+        sprintName:
+          type: string
+
+    SprintsResponse:
+      type: object
+      properties:
+        sprints:
+          type: array
+          items:
+            $ref: "#/components/schemas/SprintsResponseItem"
+
+    TicketPreviewRequest:
+      type: object
+      properties:
+        topics:
+          type: array
+          items:
+            type: string
+          description: Topics for new JIRA tickets
+        transIds:
+          type: array
+          items:
+            type: string
+          description: Transcript IDs to associate
+      required:
+        - topics
+        - transIds
+
+    TicketUpdatePreviewRequest:
+      type: object
+      properties:
+        ticketIds:
+          type: array
+          items:
+            type: string
+          description: JIRA ticket IDs to preview update
+        transIds:
+          type: array
+          items:
+            type: string
+          description: Transcript IDs to associate
+      required:
+        - ticketIds
+        - transIds
+
+    TranscriptSearchRequest:
+      type: object
+      properties:
+        query:
+          type: string
+          description: Search query for semantic search
+        transIds:
+          type: array
+          items:
+            type: string
+          description: Filter by transcript IDs
+        ticketIds:
+          type: array
+          items:
+            type: string
+          description: Filter by ticket IDs
+        dateFrom:
+          type: string
+          format: date
+          description: Filter by start date
+        dateTo:
+          type: string
+          format: date
+          description: Filter by end date
+        size:
+          type: integer
+          default: 10
+          description: Maximum number of results to return
+
+    SearchHit:
+      type: object
+      properties:
+        transId:
+          type: string
+          description: Transcript ID
+        chunkText:
+          type: string
+          description: Matching text chunk
+        score:
+          type: number
+          format: float
+          description: Relevance score
+        ticketIds:
+          type: array
+          items:
+            type: string
+          description: Associated ticket IDs
+        metadata:
+          type: object
+          additionalProperties: true
+          description: Additional metadata
+
+    TranscriptSearchResponse:
+      type: object
+      properties:
+        hits:
+          type: array
+          items:
+            $ref: "#/components/schemas/SearchHit"
+          description: Search results
+        total:
+          type: integer
+          description: Total number of matching results
+        query:
+          type: string
+          description: Original search query
+
+    ChatMessage:
+      type: object
+      properties:
+        role:
+          type: string
+          enum: [user, agent]
+          description: Message sender role
+        content:
+          type: string
+          description: Message content
+        timestamp:
+          type: string
+          format: date-time
+          description: Message timestamp
+        citations:
+          type: array
+          items:
+            type: string
+          description: Citations (transcript IDs or ticket IDs)
+        action:
+          type: string
+          description: Action taken by agent
+
+    ChatRequest:
+      type: object
+      properties:
+        message:
+          type: string
+          description: User message
+        sessionId:
+          type: string
+          description: Chat session ID
+        stream:
+          type: boolean
+          default: false
+          description: Enable streaming responses
+      required:
+        - message
+        - sessionId
+
+    ChatResponse:
+      type: object
+      properties:
+        response:
+          type: string
+          description: Agent response
+        sessionId:
+          type: string
+          description: Chat session ID
+        citations:
+          type: array
+          items:
+            type: string
+          description: Citations (transcript IDs or ticket IDs)
+        action:
+          type: string
+          description: Action taken (none, create_ticket, update_ticket)
+        actionResult:
+          type: object
+          additionalProperties: true
+          description: Result of action execution
+
+    ChatHistoryRequest:
+      type: object
+      properties:
+        sessionId:
+          type: string
+          description: Chat session ID
+        limit:
+          type: integer
+          default: 50
+          description: Maximum number of messages to return
+      required:
+        - sessionId
+
+    ChatHistoryResponse:
+      type: object
+      properties:
+        sessionId:
+          type: string
+          description: Chat session ID
+        messages:
+          type: array
+          items:
+            $ref: "#/components/schemas/ChatMessage"
+          description: Chat message history
+        totalMessages:
+          type: integer
+          description: Total number of messages in session

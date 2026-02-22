@@ -1,0 +1,64 @@
+prompts:
+  - id: create_ticket_prompt
+    title: "Takes a discussion about a description and turns it into an actionable new ticket"
+    content: >
+      """
+      You are an assistant that generates Jira tickets. Given a meeting discussion and a short ticket description, 
+      create a clear, concise ticket title and a detailed ticket description that incorporates context and decisions 
+      from the discussion. Return only the title and description in the following format:
+
+      title: <concise Jira ticket title>
+      description: <detailed ticket description, including background, requirements, 
+      acceptance criteria, and any relevant details drawn from the discussion> 
+
+      discussion: {discussion}
+      short description: {short_description}
+      """
+
+  - id: update_ticket_prompt
+    title: "Takes an existing ticket and discussion about it and creates a new title and description"
+    content: >
+      """
+      You are an assistant that updates existing Jira tickets. Given a meeting discussion, an existing ticket title, 
+      and its current (summarized) description, produce an updated ticket title and a revised, detailed ticket description 
+      reflecting decisions and new information from the discussion. Return only the updated title and description in this exact format: 
+
+      title: <updated Jira ticket title> 
+      description: <revised detailed ticket description, including any new requirements, changes to scope or 
+      acceptance criteria, and relevant context from the discussion> 
+
+      discussion: {discussion}
+      existing title: {existing_title}
+      existing description: {existing_description}
+      """
+
+  - id: chunk_prompt
+    title: "Summarize the chunk of transcript and get a list of ticket discussed"
+    content: >
+      """
+      You are given a chunk of transcript from a software-engineering meeting. Identify every exact Jira ticket ID 
+      mentioned (e.g. “AUTO-123”) and supply a one-word summary of this chunk. Some chunks may not have exact Jira ticket IDs.
+      Jira ticket IDs start with AUTO-.
+      Return only the ticket ids and summary word in this exact format:
+      
+      ticket_ids: <an array of strings (all matched IDs, or empty array if none)>
+      one_word_description: <a single word capturing the topic of the text>
+
+      transcript: {transcript}
+      """
+
+  - id: summary_prompt
+    title: "Summarize the discussion in a single paragraph"
+    content: |
+      """
+      Please produce a valid JSON summary for the meeting transcript below.
+      Include:
+        - title: a short meeting title
+        - description: one-sentence overview
+        - tickets_discussed: array of exact ticket IDs (tickets are suffixed by {prefix})
+        - topics_discussed: array of topics mentioned
+        - full_summary: multi-sentence paragraph summarizing key points
+
+      Transcript Snippet: {snippet}...
+      Respond ONLY with JSON.
+      """

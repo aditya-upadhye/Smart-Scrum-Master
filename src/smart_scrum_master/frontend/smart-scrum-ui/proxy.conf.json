@@ -1,0 +1,28 @@
+{
+    "/transcripts": {
+      "target": "http://localhost:8000",
+      "secure": false,
+      "changeOrigin": true
+    },
+    "/tickets": {
+      "target": "http://localhost:8000",
+      "secure": false,
+      "changeOrigin": true
+    },
+    "/local-tickets": {
+      "target": "http://localhost:8000",
+      "secure": false,
+      "changeOrigin": true
+    },
+    "/topics": {
+      "target": "http://localhost:8000",
+      "secure": false,
+      "changeOrigin": true
+    },
+    "/sprints": {
+      "target": "http://localhost:8000",
+      "secure": false,
+      "changeOrigin": true
+    }
+  }
+  

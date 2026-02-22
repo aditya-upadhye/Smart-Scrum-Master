@@ -1,0 +1,214 @@
+<div class="settings-container">
+  <mat-tab-group>
+    <!-- Credentials Tab -->
+    <mat-tab label="Credentials">
+      <div class="tab-content">
+        <mat-card>
+          <mat-card-header>
+            <mat-card-title>JIRA Credentials</mat-card-title>
+            <mat-card-subtitle>Configure your JIRA connection</mat-card-subtitle>
+          </mat-card-header>
+          <mat-card-content>
+            <form class="credentials-form">
+              <mat-form-field appearance="outline" class="full-width">
+                <mat-label>JIRA Base URL</mat-label>
+                <input matInput [(ngModel)]="baseUrl" name="baseUrl" 
+                       placeholder="https://your-domain.atlassian.net" required>
+                <mat-icon matSuffix>link</mat-icon>
+              </mat-form-field>
+
+              <mat-form-field appearance="outline" class="full-width">
+                <mat-label>Email</mat-label>
+                <input matInput [(ngModel)]="email" name="email" 
+                       type="email" placeholder="user@example.com" required>
+                <mat-icon matSuffix>email</mat-icon>
+              </mat-form-field>
+
+              <mat-form-field appearance="outline" class="full-width">
+                <mat-label>API Token</mat-label>
+                <input matInput [(ngModel)]="apiToken" name="apiToken" 
+                       type="password" placeholder="Your API token" required>
+                <mat-icon matSuffix>vpn_key</mat-icon>
+              </mat-form-field>
+
+              <mat-form-field appearance="outline" class="full-width">
+                <mat-label>Project Key</mat-label>
+                <input matInput [(ngModel)]="projectKey" name="projectKey" 
+                       placeholder="AUTO" required>
+                <mat-icon matSuffix>folder</mat-icon>
+              </mat-form-field>
+
+              <div class="connection-status" *ngIf="isConnected">
+                <mat-icon color="primary">check_circle</mat-icon>
+                <span>Connected to JIRA</span>
+              </div>
+
+              <div class="button-group">
+                <button mat-raised-button color="primary" 
+                        (click)="saveCredentials()" 
+                        [disabled]="isSavingCredentials">
+                  <mat-icon>save</mat-icon>
+                  <span *ngIf="!isSavingCredentials">Save Credentials</span>
+                  <span *ngIf="isSavingCredentials">Saving...</span>
+                </button>
+
+                <button mat-raised-button color="accent" 
+                        (click)="testConnection()" 
+                        [disabled]="isTestingConnection">
+                  <mat-icon>wifi</mat-icon>
+                  <span *ngIf="!isTestingConnection">Test Connection</span>
+                  <span *ngIf="isTestingConnection">Testing...</span>
+                </button>
+
+                <button mat-raised-button color="warn" 
+                        (click)="clearCredentials()">
+                  <mat-icon>delete</mat-icon>
+                  Clear Credentials
+                </button>
+              </div>
+            </form>
+          </mat-card-content>
+        </mat-card>
+      </div>
+    </mat-tab>
+
+    <!-- Local Storage Tab -->
+    <mat-tab label="Local Storage">
+      <div class="tab-content">
+        <mat-card>
+          <mat-card-header>
+            <mat-card-title>Storage Statistics</mat-card-title>
+          </mat-card-header>
+          <mat-card-content>
+            <div class="storage-stats" *ngIf="!isLoadingStorage">
+              <div class="stat-item">
+                <mat-icon>assignment</mat-icon>
+                <div class="stat-details">
+                  <span class="stat-label">Tickets Stored</span>
+                  <span class="stat-value">{{ storageStats.ticketCount }}</span>
+                </div>
+              </div>
+              <div class="stat-item">
+                <mat-icon>storage</mat-icon>
+                <div class="stat-details">
+                  <span class="stat-label">Storage Used</span>
+                  <span class="stat-value">{{ storageStats.storageSize }}</span>
+                </div>
+              </div>
+            </div>
+            <div *ngIf="isLoadingStorage" class="loading-container">
+              <mat-spinner diameter="40"></mat-spinner>
+            </div>
+          </mat-card-content>
+        </mat-card>
+
+        <mat-card>
+          <mat-card-header>
+            <mat-card-title>Data Management</mat-card-title>
+          </mat-card-header>
+          <mat-card-content>
+            <div class="button-group">
+              <button mat-raised-button color="primary" (click)="exportLocalData()">
+                <mat-icon>download</mat-icon>
+                Export Local Data
+              </button>
+
+              <label for="importFile">
+                <input type="file" id="importFile" 
+                       (change)="importLocalData($event)" 
+                       accept=".json" hidden>
+                <button mat-raised-button color="accent" 
+                        onclick="document.getElementById('importFile').click()">
+                  <mat-icon>upload</mat-icon>
+                  Import Data
+                </button>
+              </label>
+
+              <button mat-raised-button color="warn" (click)="clearLocalStorage()">
+                <mat-icon>delete_forever</mat-icon>
+                Clear Local Data
+              </button>
+            </div>
+          </mat-card-content>
+        </mat-card>
+
+        <mat-card *ngIf="localTickets.length > 0">
+          <mat-card-header>
+            <mat-card-title>Local Tickets</mat-card-title>
+          </mat-card-header>
+          <mat-card-content>
+            <mat-list>
+              <mat-list-item *ngFor="let ticket of localTickets">
+                <mat-icon matListItemIcon>assignment</mat-icon>
+                <div matListItemTitle>{{ ticket.title }}</div>
+                <div matListItemLine>
+                  <mat-chip [color]="ticket.status === 'synced' ? 'primary' : 'warn'">
+                    {{ ticket.status }}
+                  </mat-chip>
+                </div>
+              </mat-list-item>
+            </mat-list>
+          </mat-card-content>
+        </mat-card>
+      </div>
+    </mat-tab>
+
+    <!-- Sync Options Tab -->
+    <mat-tab label="Sync Options">
+      <div class="tab-content">
+        <mat-card>
+          <mat-card-header>
+            <mat-card-title>Synchronization Settings</mat-card-title>
+          </mat-card-header>
+          <mat-card-content>
+            <div class="sync-option">
+              <mat-slide-toggle [(ngModel)]="autoSyncEnabled" 
+                                (change)="toggleAutoSync()">
+                Auto-sync on connectivity restore
+              </mat-slide-toggle>
+            </div>
+
+            <mat-form-field appearance="outline" class="full-width">
+              <mat-label>Sync Interval (seconds)</mat-label>
+              <input matInput [(ngModel)]="syncInterval" 
+                     type="number" min="10" max="300">
+              <mat-icon matSuffix>schedule</mat-icon>
+            </mat-form-field>
+
+            <mat-divider></mat-divider>
+
+            <div class="sync-status">
+              <div class="status-item">
+                <mat-icon>pending_actions</mat-icon>
+                <span>Pending Tickets: <strong>{{ pendingTicketCount }}</strong></span>
+              </div>
+              <div class="status-item" *ngIf="lastSyncTime">
+                <mat-icon>access_time</mat-icon>
+                <span>Last Sync: <strong>{{ lastSyncTime | date:'short' }}</strong></span>
+              </div>
+              <div class="status-item" *ngIf="!lastSyncTime">
+                <mat-icon>access_time</mat-icon>
+                <span>Last Sync: <strong>Never</strong></span>
+              </div>
+            </div>
+
+            <div class="button-group">
+              <button mat-raised-button color="primary" 
+                      (click)="syncNow()" 
+                      [disabled]="isSyncing || pendingTicketCount === 0">
+                <mat-icon>sync</mat-icon>
+                <span *ngIf="!isSyncing">Sync Now</span>
+                <span *ngIf="isSyncing">Syncing...</span>
+              </button>
+            </div>
+
+            <div *ngIf="isSyncing" class="sync-progress">
+              <mat-spinner diameter="30"></mat-spinner>
+              <span>Synchronizing tickets...</span>
+            </div>
+          </mat-card-content>
+        </mat-card>
+      </div>
+    </mat-tab>
+  </mat-tab-group>
+</div>

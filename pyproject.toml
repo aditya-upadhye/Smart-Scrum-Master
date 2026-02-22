@@ -1,0 +1,38 @@
+[tool.poetry]
+name = "smart-scrum-master"
+version = "1.0.1"
+description = "Smart Scrum Master service with FastAPI"
+authors = ["Rishabh Gupta", "Rashmith Tula", "Raunit Kohli", "Mangesh Diyawar"]
+packages = [{ include = "smart_scrum_master", from = "src" }]
+
+[tool.poetry.dependencies]
+python = "^3.10"
+fastapi = "^0.110.0"
+uvicorn = "0.24.0.post1"
+python-multipart = "^0.0.9"
+structlog = "^24.1.0"
+opensearch-py = "^2.8.0"
+python-docx = "^1.1.2"
+webvtt-py = "^0.5.1"
+google-generativeai = "^0.8.0"
+langchain-google-genai = "^2.0.0"
+pyyaml = "^6.0.2"
+python-dotenv = "^1.0.0"
+dspy-ai = "^2.4.0"
+cloudpickle = "^3.0.0"
+cryptography = "^46.0.2"
+fastmcp = "2.12.5"
+
+[tool.poetry.scripts]
+dev = "scripts.dev:run_dev_servers"
+build = "scripts.build_frontend:build_frontend"
+
+[tool.poetry.group.dev.dependencies]
+pytest = "^8.4.2"
+pytest-asyncio = "^1.2.0"
+pytest-mock = "^3.15.1"
+httpx = "^0.28.1"
+
+[build-system]
+requires = ["poetry-core"]
+build-backend = "poetry.core.masonry.api"

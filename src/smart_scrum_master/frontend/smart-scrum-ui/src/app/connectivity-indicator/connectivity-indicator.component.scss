@@ -1,0 +1,81 @@
+.connectivity-indicator {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 8px;
+  border-radius: 4px;
+  cursor: pointer;
+  transition: background-color 0.2s ease;
+
+  &:hover {
+    background-color: rgba(255, 255, 255, 0.1);
+  }
+
+  .status-icon {
+    font-size: 20px;
+    width: 20px;
+    height: 20px;
+    line-height: 20px;
+  }
+
+  .status-dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    transition: background-color 0.3s ease;
+  }
+
+  // Online status - green
+  &.online {
+    .status-icon {
+      color: #4caf50;
+    }
+    .status-dot {
+      background-color: #4caf50;
+      box-shadow: 0 0 4px #4caf50;
+    }
+  }
+
+  // Offline status - red
+  &.offline {
+    .status-icon {
+      color: #f44336;
+    }
+    .status-dot {
+      background-color: #f44336;
+      box-shadow: 0 0 4px #f44336;
+    }
+  }
+
+  // Error status - orange/amber
+  &.error {
+    .status-icon {
+      color: #ff9800;
+    }
+    .status-dot {
+      background-color: #ff9800;
+      box-shadow: 0 0 4px #ff9800;
+    }
+  }
+
+  // Checking status - blue with pulse animation
+  &.checking {
+    .status-icon {
+      color: #2196f3;
+      animation: pulse 1.5s ease-in-out infinite;
+    }
+    .status-dot {
+      background-color: #2196f3;
+      animation: pulse 1.5s ease-in-out infinite;
+    }
+  }
+}
+
+@keyframes pulse {
+  0%, 100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.5;
+  }
+}

@@ -1,0 +1,134 @@
+<div class="meeting-detail">
+  <mat-toolbar color="primary">
+    <button mat-icon-button (click)="goBack()">
+      <mat-icon>arrow_back</mat-icon>
+    </button>
+    <span>{{ meeting?.filename || 'Meeting Details' }}</span>
+    <span class="spacer"></span>
+    <button mat-icon-button [matMenuTriggerFor]="menu">
+      <mat-icon>more_vert</mat-icon>
+    </button>
+    <mat-menu #menu="matMenu">
+      <button mat-menu-item (click)="exportMeeting()">
+        <mat-icon>download</mat-icon>
+        <span>Export Meeting</span>
+      </button>
+      <mat-divider></mat-divider>
+      <button mat-menu-item (click)="deleteMeeting(false)">
+        <mat-icon>delete</mat-icon>
+        <span>Delete Meeting</span>
+      </button>
+      <button mat-menu-item (click)="deleteMeeting(true)" class="warn-action">
+        <mat-icon>delete_forever</mat-icon>
+        <span>Delete Meeting & Tickets</span>
+      </button>
+    </mat-menu>
+  </mat-toolbar>
+
+  <div class="content" *ngIf="!loading && meeting">
+    <!-- Meeting Summary Card -->
+    <mat-card class="summary-card">
+      <mat-card-header>
+        <mat-card-title>Summary</mat-card-title>
+      </mat-card-header>
+      <mat-card-content>
+        <div class="meeting-metadata">
+          <div class="metadata-item">
+            <mat-icon>event</mat-icon>
+            <span>{{ meeting.date | date:'medium' }}</span>
+          </div>
+          <div class="metadata-item" *ngIf="meeting.participants && meeting.participants.length > 0">
+            <mat-icon>people</mat-icon>
+            <span>{{ meeting.participants.length }} participants</span>
+          </div>
+        </div>
+        
+        <p class="summary-text">{{ meeting.summary }}</p>
+        
+        <div class="topics-section" *ngIf="meeting.topics && meeting.topics.length > 0">
+          <h4>Topics</h4>
+          <mat-chip-listbox>
+            <mat-chip *ngFor="let topic of meeting.topics">{{ topic }}</mat-chip>
+          </mat-chip-listbox>
+        </div>
+
+        <div class="participants-section" *ngIf="meeting.participants && meeting.participants.length > 0">
+          <h4>Participants</h4>
+          <mat-chip-listbox>
+            <mat-chip *ngFor="let participant of meeting.participants">{{ participant }}</mat-chip>
+          </mat-chip-listbox>
+        </div>
+      </mat-card-content>
+    </mat-card>
+
+    <!-- Generated Tickets Card -->
+    <mat-card class="tickets-card">
+      <mat-card-header>
+        <mat-card-title>Generated Tickets ({{ meeting.tickets.length || 0 }})</mat-card-title>
+        <button mat-raised-button color="primary" (click)="generateTickets()" 
+                [disabled]="generatingTickets || !meeting.topics || meeting.topics.length === 0">
+          <mat-icon>add</mat-icon>
+          {{ generatingTickets ? 'Generating...' : 'Generate Tickets' }}
+        </button>
+      </mat-card-header>
+      <mat-card-content>
+        <mat-list *ngIf="meeting.tickets && meeting.tickets.length > 0">
+          <mat-list-item *ngFor="let ticket of meeting.tickets" class="clickable-ticket" (click)="navigateToTicket(ticket)">
+            <mat-icon matListItemIcon>assignment</mat-icon>
+            <div matListItemTitle>{{ ticket.title }}</div>
+            <div matListItemLine>
+              <span *ngIf="ticket.jiraId" class="jira-id">{{ ticket.jiraId }}</span>
+              <span *ngIf="!ticket.jiraId && ticket.localId" class="local-id">Local: {{ ticket.localId.substring(0, 8) }}</span>
+              <mat-chip *ngIf="!ticket.jiraId" class="pending-chip">Pending</mat-chip>
+            </div>
+            <button mat-icon-button matListItemMeta 
+                    (click)="deleteTicket(ticket.localId || ticket.jiraId || ''); $event.stopPropagation()"
+                    matTooltip="Delete ticket">
+              <mat-icon>delete</mat-icon>
+            </button>
+          </mat-list-item>
+        </mat-list>
+        <p *ngIf="!meeting.tickets || meeting.tickets.length === 0" class="no-tickets">
+          No tickets generated for this meeting yet.
+        </p>
+      </mat-card-content>
+    </mat-card>
+
+    <!-- Full Transcript Card -->
+    <mat-card class="transcript-card">
+      <mat-card-header>
+        <mat-card-title>Full Transcript</mat-card-title>
+        <div class="transcript-actions">
+          <button mat-icon-button (click)="copyTranscript()" matTooltip="Copy transcript">
+            <mat-icon>content_copy</mat-icon>
+          </button>
+          <button mat-icon-button (click)="exportTranscript()" matTooltip="Export transcript">
+            <mat-icon>download</mat-icon>
+          </button>
+        </div>
+      </mat-card-header>
+      <mat-card-content>
+        <mat-expansion-panel>
+          <mat-expansion-panel-header>
+            <mat-panel-title>
+              View Full Transcript
+            </mat-panel-title>
+          </mat-expansion-panel-header>
+          <pre class="transcript-text">{{ meeting.full_text }}</pre>
+        </mat-expansion-panel>
+      </mat-card-content>
+    </mat-card>
+  </div>
+
+  <div class="loading-container" *ngIf="loading">
+    <mat-spinner></mat-spinner>
+  </div>
+
+  <div class="error-container" *ngIf="!loading && !meeting">
+    <mat-icon>error_outline</mat-icon>
+    <p>Meeting not found</p>
+    <button mat-raised-button color="primary" (click)="goBack()">
+      Back to Meetings
+    </button>
+  </div>
+</div>

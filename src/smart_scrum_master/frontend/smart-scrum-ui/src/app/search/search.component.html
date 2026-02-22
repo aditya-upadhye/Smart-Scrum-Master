@@ -1,0 +1,212 @@
+<div class="search-container">
+  <!-- Search Header with Animation -->
+  <div class="search-hero" [@fadeInDown]>
+    <div class="hero-content">
+      <mat-icon class="hero-icon">search</mat-icon>
+      <h1 class="hero-title">Search</h1>
+      <p class="hero-subtitle">Search transcripts and tickets</p>
+    </div>
+  </div>
+
+  <!-- Main Search Card -->
+  <div class="search-card" [@fadeInUp]>
+    <div class="search-input-section">
+      <mat-form-field appearance="outline" class="main-search-field">
+        <mat-icon matPrefix class="search-prefix-icon">search</mat-icon>
+        <input matInput [(ngModel)]="query" placeholder="Enter keywords to search..." (keydown.enter)="search()"
+          class="main-search-input">
+        <button mat-icon-button matSuffix *ngIf="query" (click)="query = ''" class="clear-button">
+          <mat-icon>close</mat-icon>
+        </button>
+      </mat-form-field>
+
+      <button mat-raised-button color="primary" class="search-button" (click)="search()" [disabled]="isSearchDisabled()"
+        [@pulse]>
+        <mat-icon>search</mat-icon>
+        Search
+      </button>
+    </div>
+
+    <!-- Quick Filters -->
+    <div class="quick-filters">
+      <mat-button-toggle-group [(ngModel)]="searchType" (change)="onSearchTypeChange()" class="type-toggle">
+        <mat-button-toggle value="transcripts">
+          <mat-icon>description</mat-icon>
+          Transcripts
+        </mat-button-toggle>
+        <mat-button-toggle value="tickets">
+          <mat-icon>assignment</mat-icon>
+          Tickets
+        </mat-button-toggle>
+        <mat-button-toggle value="both">
+          <mat-icon>dashboard</mat-icon>
+          Both
+        </mat-button-toggle>
+      </mat-button-toggle-group>
+
+      <mat-button-toggle-group [(ngModel)]="searchMode" class="mode-toggle" [disabled]="isSearchModeDisabled()">
+        <mat-button-toggle value="semantic" [disabled]="isSearchModeDisabled()">
+          <mat-icon>psychology</mat-icon>
+          Semantic
+        </mat-button-toggle>
+        <mat-button-toggle value="hybrid" [disabled]="isSearchModeDisabled()">
+          <mat-icon>auto_awesome</mat-icon>
+          Hybrid
+        </mat-button-toggle>
+      </mat-button-toggle-group>
+
+      <button mat-stroked-button class="advanced-toggle" (click)="showAdvanced = !showAdvanced">
+        <mat-icon>{{ showAdvanced ? 'expand_less' : 'tune' }}</mat-icon>
+        {{ showAdvanced ? 'Hide' : 'Advanced' }} Filters
+      </button>
+
+      <button mat-stroked-button class="clear-all-button" *ngIf="hasFilters()" (click)="clearFilters()">
+        <mat-icon>clear_all</mat-icon>
+        Clear All
+      </button>
+    </div>
+
+    <!-- Advanced Filters Panel -->
+    <div class="advanced-panel" *ngIf="showAdvanced" [@slideDown]>
+      <div class="filters-grid">
+        <mat-form-field appearance="outline">
+          <mat-label>Transcript IDs</mat-label>
+          <input matInput [(ngModel)]="transIdInput" placeholder="Comma separated">
+          <mat-icon matPrefix>description</mat-icon>
+        </mat-form-field>
+
+        <mat-form-field appearance="outline">
+          <mat-label>Ticket IDs</mat-label>
+          <input matInput [(ngModel)]="ticketIdInput" placeholder="Comma separated">
+          <mat-icon matPrefix>assignment</mat-icon>
+        </mat-form-field>
+
+        <mat-form-field appearance="outline">
+          <mat-label>From Date</mat-label>
+          <input matInput [matDatepicker]="pickerFrom" [(ngModel)]="dateFrom">
+          <mat-datepicker-toggle matSuffix [for]="pickerFrom"></mat-datepicker-toggle>
+          <mat-datepicker #pickerFrom></mat-datepicker>
+          <mat-icon matPrefix>event</mat-icon>
+        </mat-form-field>
+
+        <mat-form-field appearance="outline">
+          <mat-label>To Date</mat-label>
+          <input matInput [matDatepicker]="pickerTo" [(ngModel)]="dateTo">
+          <mat-datepicker-toggle matSuffix [for]="pickerTo"></mat-datepicker-toggle>
+          <mat-datepicker #pickerTo></mat-datepicker>
+          <mat-icon matPrefix>event</mat-icon>
+        </mat-form-field>
+
+        <mat-form-field appearance="outline" class="small-field">
+          <mat-label>Max Results</mat-label>
+          <input matInput type="number" [(ngModel)]="size" min="1" max="50">
+          <mat-icon matPrefix>filter_list</mat-icon>
+        </mat-form-field>
+      </div>
+    </div>
+  </div>
+
+  <!-- Loading State -->
+  <div class="loading-state" *ngIf="isLoading" [@fadeIn]>
+    <div class="loading-spinner">
+      <mat-spinner diameter="60"></mat-spinner>
+      <p class="loading-text">Searching...</p>
+    </div>
+  </div>
+
+  <!-- Results Section -->
+  <div class="results-wrapper" *ngIf="!isLoading && hasSearched" [@fadeIn]>
+    <!-- Results Stats -->
+    <div class="results-stats" *ngIf="searchResults.length > 0 || ticketResults.length > 0">
+      <div class="stats-item" *ngIf="searchResults.length > 0">
+        <mat-icon>description</mat-icon>
+        <span>{{ searchResults.length }} Transcript Results</span>
+      </div>
+      <div class="stats-item" *ngIf="ticketResults.length > 0">
+        <mat-icon>assignment</mat-icon>
+        <span>{{ ticketResults.length }} Ticket Results</span>
+      </div>
+    </div>
+
+    <!-- Transcript Results -->
+    <div class="results-section"
+      *ngIf="(searchType === 'transcripts' || searchType === 'both') && searchResults.length > 0">
+      <div class="section-header">
+        <mat-icon class="section-icon">description</mat-icon>
+        <h2 class="section-title">Transcript Results</h2>
+        <span class="results-count">{{ searchResults.length }}</span>
+      </div>
+
+      <div class="results-grid">
+        <div class="result-card" *ngFor="let hit of searchResults; let i = index" [@fadeInUp]="i">
+          <div class="card-header">
+            <div class="card-title-row">
+              <mat-icon class="card-icon">description</mat-icon>
+              <span class="card-id">{{ hit.transId }}</span>
+            </div>
+            <span class="score-badge">{{ hit.score.toFixed(3) }}</span>
+          </div>
+
+          <div class="card-content">
+            <div class="content-text" [innerHTML]="highlightText(hit.chunkText)"></div>
+          </div>
+
+          <div class="card-actions">
+            <button mat-stroked-button color="primary" class="view-transcript-btn" [routerLink]="['/meetings']">
+              <mat-icon>open_in_new</mat-icon>
+              View Full Transcript
+            </button>
+          </div>
+
+          <div class="card-footer" *ngIf="hit.ticketIds && hit.ticketIds.length > 0">
+            <mat-icon class="footer-icon">link</mat-icon>
+            <span class="footer-label">Related Tickets:</span>
+            <div class="ticket-chips">
+              <mat-chip *ngFor="let ticketId of hit.ticketIds">{{ ticketId }}</mat-chip>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Ticket Results -->
+    <div class="results-section"
+      *ngIf="(searchType === 'tickets' || searchType === 'both') && ticketResults.length > 0">
+      <div class="section-header">
+        <mat-icon class="section-icon">assignment</mat-icon>
+        <h2 class="section-title">JIRA Ticket Results</h2>
+        <span class="results-count">{{ ticketResults.length }}</span>
+      </div>
+
+      <div class="results-grid">
+        <div class="result-card" *ngFor="let ticket of ticketResults; let i = index" [@fadeInUp]="i">
+          <div class="card-header">
+            <div class="card-title-row">
+              <mat-icon class="card-icon">assignment</mat-icon>
+              <span class="card-id">{{ ticket.ticketId }}</span>
+            </div>
+          </div>
+
+          <div class="card-actions">
+            <a [href]="ticket.jiraUrl" target="_blank" mat-stroked-button color="primary" class="view-transcript-btn">
+              <mat-icon>open_in_new</mat-icon>
+              View in JIRA
+            </a>
+          </div>
+
+          <div class="card-content">
+            <h4 class="ticket-title">{{ ticket.title }}</h4>
+            <div class="content-text" [innerHTML]="highlightText(ticket.description || 'No description')"></div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- No Results -->
+    <div class="no-results" *ngIf="searchResults.length === 0 && ticketResults.length === 0" [@fadeIn]>
+      <mat-icon class="no-results-icon">search_off</mat-icon>
+      <h3 class="no-results-title">No Results Found</h3>
+      <p class="no-results-text">Try adjusting your search terms or filters</p>
+    </div>
+  </div>
+</div>

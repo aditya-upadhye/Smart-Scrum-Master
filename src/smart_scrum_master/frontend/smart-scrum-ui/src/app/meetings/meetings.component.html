@@ -1,0 +1,164 @@
+<div class="meetings-container">
+  <mat-toolbar class="meetings-toolbar">
+    <span class="toolbar-title">Recent Meetings</span>
+    
+    <div class="toolbar-search">
+      <mat-form-field appearance="outline" class="search-field">
+        <mat-icon matPrefix>search</mat-icon>
+        <input matInput 
+               placeholder="Search meetings..." 
+               [(ngModel)]="searchQuery" 
+               (input)="onSearch()">
+        <button mat-icon-button matSuffix *ngIf="searchQuery" (click)="searchQuery=''; onSearch()">
+          <mat-icon>clear</mat-icon>
+        </button>
+      </mat-form-field>
+    </div>
+
+    <div class="toolbar-actions">
+      <button mat-icon-button [matMenuTriggerFor]="filterMenu" title="Filter">
+        <mat-icon>filter_list</mat-icon>
+      </button>
+      <mat-menu #filterMenu="matMenu">
+        <div class="filter-menu-content" (click)="$event.stopPropagation()">
+          <h3>Filter by Date Range</h3>
+          <mat-form-field appearance="outline">
+            <mat-label>Start Date</mat-label>
+            <input matInput [matDatepicker]="startPicker" [(ngModel)]="startDate" (dateChange)="onDateRangeChange()">
+            <mat-datepicker-toggle matSuffix [for]="startPicker"></mat-datepicker-toggle>
+            <mat-datepicker #startPicker></mat-datepicker>
+          </mat-form-field>
+          <mat-form-field appearance="outline">
+            <mat-label>End Date</mat-label>
+            <input matInput [matDatepicker]="endPicker" [(ngModel)]="endDate" (dateChange)="onDateRangeChange()">
+            <mat-datepicker-toggle matSuffix [for]="endPicker"></mat-datepicker-toggle>
+            <mat-datepicker #endPicker></mat-datepicker>
+          </mat-form-field>
+          <button mat-button (click)="clearFilters()">Clear Filters</button>
+        </div>
+      </mat-menu>
+
+      <button mat-icon-button 
+              [matMenuTriggerFor]="bulkMenu" 
+              *ngIf="selectedMeetings.length > 0"
+              [matBadge]="selectedMeetings.length"
+              matBadgeColor="accent"
+              title="Bulk Actions">
+        <mat-icon>more_vert</mat-icon>
+      </button>
+      <mat-menu #bulkMenu="matMenu">
+        <button mat-menu-item (click)="bulkDelete(false)">
+          <mat-icon>delete</mat-icon>
+          Delete Selected Meetings
+        </button>
+        <button mat-menu-item (click)="bulkDelete(true)">
+          <mat-icon>delete_forever</mat-icon>
+          Delete Meetings & Tickets
+        </button>
+      </mat-menu>
+    </div>
+  </mat-toolbar>
+
+  <div class="meetings-list">
+    <div *ngIf="isLoading" class="loading-container">
+      <mat-spinner diameter="60"></mat-spinner>
+      <p>Loading meetings...</p>
+    </div>
+
+    <div *ngIf="!isLoading && filteredMeetings.length === 0" class="no-meetings">
+      <mat-icon>event_note</mat-icon>
+      <p>No meetings found</p>
+      <p class="hint">Upload meeting transcripts to get started</p>
+    </div>
+
+    <mat-card *ngFor="let meeting of filteredMeetings" class="meeting-card" [class.loading]="isLoading">
+      <div class="card-header">
+        <mat-checkbox 
+          [(ngModel)]="meeting.selected"
+          (change)="onSelectionChange()"
+          (click)="$event.stopPropagation()">
+        </mat-checkbox>
+        
+        <div class="card-content" (click)="viewMeeting(meeting.id)">
+          <mat-card-header>
+            <mat-card-title>{{ meeting.filename }}</mat-card-title>
+            <mat-card-subtitle>
+              <span class="meeting-id-badge">
+                <mat-icon class="subtitle-icon">fingerprint</mat-icon>
+                <code class="id-text">{{ meeting.id }}</code>
+                <button mat-icon-button 
+                        class="copy-btn"
+                        (click)="copyId(meeting.id, $event)" 
+                        matTooltip="Copy meeting ID for search">
+                  <mat-icon>content_copy</mat-icon>
+                </button>
+              </span>
+              <span class="separator">•</span>
+              <mat-icon class="subtitle-icon">event</mat-icon>
+              {{ meeting.date | date:'medium' }}
+              <span *ngIf="meeting.participants.length > 0" class="participants">
+                <mat-icon class="subtitle-icon">people</mat-icon>
+                {{ meeting.participants.length }} participants
+              </span>
+            </mat-card-subtitle>
+          </mat-card-header>
+          
+          <mat-card-content>
+            <p class="summary">{{ meeting.summary }}</p>
+            
+            <mat-chip-set *ngIf="meeting.topics.length > 0" class="topics-chips">
+              <mat-chip *ngFor="let topic of meeting.topics.slice(0, 3)">
+                {{ topic }}
+              </mat-chip>
+              <mat-chip *ngIf="meeting.topics.length > 3">
+                +{{ meeting.topics.length - 3 }} more
+              </mat-chip>
+            </mat-chip-set>
+            
+            <div class="ticket-info" *ngIf="meeting.ticket_count > 0">
+              <mat-icon>assignment</mat-icon>
+              <span>{{ meeting.ticket_count }} ticket{{ meeting.ticket_count !== 1 ? 's' : '' }}</span>
+              <mat-icon *ngIf="hasPendingTickets(meeting)" 
+                        color="warn" 
+                        class="pending-icon"
+                        [matBadge]="getPendingTicketCount(meeting)"
+                        matBadgeSize="small"
+                        matBadgeColor="warn"
+                        title="Pending tickets">
+                cloud_upload
+              </mat-icon>
+            </div>
+          </mat-card-content>
+        </div>
+
+        <mat-card-actions>
+          <button mat-icon-button 
+                  [matMenuTriggerFor]="menu" 
+                  (click)="$event.stopPropagation()"
+                  title="Actions">
+            <mat-icon>more_vert</mat-icon>
+          </button>
+          <mat-menu #menu="matMenu">
+            <button mat-menu-item (click)="viewMeeting(meeting.id)">
+              <mat-icon>visibility</mat-icon>
+              View Details
+            </button>
+            <button mat-menu-item (click)="exportMeeting(meeting.id)">
+              <mat-icon>download</mat-icon>
+              Export
+            </button>
+            <mat-divider></mat-divider>
+            <button mat-menu-item (click)="deleteMeeting(meeting.id, false)">
+              <mat-icon>delete</mat-icon>
+              Delete Meeting Only
+            </button>
+            <button mat-menu-item (click)="deleteMeeting(meeting.id, true)" class="warn-action">
+              <mat-icon color="warn">delete_forever</mat-icon>
+              Delete Meeting & Tickets
+            </button>
+          </mat-menu>
+        </mat-card-actions>
+      </div>
+    </mat-card>
+  </div>
+</div>
