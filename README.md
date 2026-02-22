@@ -125,7 +125,7 @@ Interact with an AI agent powered by DSPy's ReAct (Reasoning + Acting) pattern t
 - Node.js and npm (for Angular frontend)
 - OpenSearch instance
 - JIRA Cloud account with API access
-- OpenAI API key
+- Gemini API key
 
 ### Installation
 
@@ -138,7 +138,7 @@ poetry install
 2. Set up environment variables:
 
 ```bash
-export OPENAI_API_KEY=your_openai_api_key
+export Gemini_API_KEY=your_Gemini_api_key
 export OPENSEARCH_HOST=localhost
 export OPENSEARCH_PORT=9200
 
@@ -202,7 +202,7 @@ Press `Ctrl+C` to stop both servers.
 ```bash
 docker build -t smart-scrum-master .
 docker run -p 8080:8080 \
-  -e OPENAI_API_KEY=your_key \
+  -e Gemini_API_KEY=your_key \
   -e JIRA_BASE_URL=your_jira_url \
   -e JIRA_EMAIL=your_email \
   -e JIRA_API_TOKEN=your_token \
@@ -987,11 +987,11 @@ poetry run isort .
 - Use Settings UI to reconfigure credentials
 
 #### Chat Agent Not Responding
-- Verify OPENAI_API_KEY is set and valid
+- Verify Gemini_API_KEY is set and valid
 - Check OpenSearch index has transcripts
 - Review logs for DSPy initialization errors
-- Ensure sufficient OpenAI API credits
-- Check network connectivity to OpenAI
+- Ensure sufficient Gemini API credits
+- Check network connectivity to Gemini
 
 #### Preview Returns Empty Results
 - Ensure transcripts are indexed in OpenSearch
@@ -1006,7 +1006,7 @@ If you encounter issues not covered here:
 1. Check the browser console for JavaScript errors
 2. Review backend logs for server-side errors
 3. Verify all prerequisites are installed and running
-4. Test individual components (OpenSearch, JIRA, OpenAI)
+4. Test individual components (OpenSearch, JIRA, Gemini)
 5. Open an issue on GitHub with:
    - Detailed error description
    - Steps to reproduce
